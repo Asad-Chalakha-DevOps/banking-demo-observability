@@ -8,9 +8,9 @@ app.use(cors());
 app.use(express.json());
 
 const db = mysql.createPool({
-  host: "mysql",
-  user: "root",
-  password: "rootpassword",
+  host: "65.2.171.198",
+  user: "bankuser",
+  password: "bankpassword",
   database: "banking_app",
   waitForConnections: true,
   connectionLimit: 10,
