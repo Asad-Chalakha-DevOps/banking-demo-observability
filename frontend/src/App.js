@@ -12,8 +12,7 @@ function App() {
   const [amount, setAmount] = useState("");
 
   const [transactions, setTransactions] = useState([]);
-
-  const API_URL = "http://localhost:5000";
+  const API_URL = "http://65.2.171.198:30080";
 
   const login = async () => {
     try {
