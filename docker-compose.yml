@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+
+  mysql:
+    image: mysql:8
+    container_name: banking-mysql
+
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: banking_app
+
+    ports:
+      - "3306:3306"
+
+    volumes:
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  backend:
+    build: ./backend
+
+    container_name: banking-backend
+
+    ports:
+      - "5000:5000"
+
+    depends_on:
+      - mysql
+
+  frontend:
+    build: ./frontend
+
+    container_name: banking-frontend
+
+    ports:
+      - "3000:3000"
+
+    depends_on:
+      - backend
