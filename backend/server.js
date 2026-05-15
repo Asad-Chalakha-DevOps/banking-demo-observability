@@ -9,7 +9,7 @@ app.use(cors());
 app.use(express.json());
 
 const db = mysql.createPool({
-  host: "65.2.171.198",
+  host: "localhost",
   user: "bankuser",
   password: "bankpassword",
   database: "banking_app",
