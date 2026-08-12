@@ -5,35 +5,241 @@ services:
   mysql:
     image: mysql:8
     container_name: banking-mysql
+    restart: always
 
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
       MYSQL_DATABASE: banking_app
+      MYSQL_USER: bankuser
+      MYSQL_PASSWORD: bankpassword
 
     ports:
       - "3306:3306"
 
     volumes:
+      - mysql-data:/var/lib/mysql
       - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+    networks:
+      - banking-network
 
   backend:
     build: ./backend
-
     container_name: banking-backend
+    restart: always
 
     ports:
       - "5000:5000"
 
     depends_on:
       - mysql
+      - otel-collector
+
+    environment:
+      OTEL_SERVICE_NAME: banking-backend
+
+    volumes:
+      - ./backend:/app
+
+    networks:
+      - banking-network
+
 
   frontend:
     build: ./frontend
-
     container_name: banking-frontend
+    restart: always
 
     ports:
       - "3000:3000"
 
     depends_on:
       - backend
+
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+    networks:
+      - banking-network
+
+
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib
+    container_name: otel-collector
+    restart: always
+
+    command:
+      - "--config=/etc/otelcol-contrib/config.yaml"
+
+    volumes:
+      - ./otel-collector/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
+
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "8889:8889"
+
+    networks:
+      - banking-network
+
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    restart: always
+
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+
+    ports:
+      - "9090:9090"
+
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+
+    networks:
+      - banking-network
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    restart: always
+
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+
+# SMTP CONFIGURATION
+      - GF_SMTP_ENABLED=true
+      - GF_SMTP_HOST=email-smtp.ap-south-1.amazonaws.com:587
+      - GF_SMTP_USER=AKIAWICX3OGEJ6KNC6Q2
+      - GF_SMTP_PASSWORD=BCXEDZmpwTSazBz+PFZZTBIr3nvkxeuTk/XfUlNt2Fla
+      - GF_SMTP_FROM_ADDRESS=asad.c@digipay.guru
+      - GF_SMTP_FROM_NAME=Grafana Alerts
+
+    volumes:
+      - grafana-data:/var/lib/grafana
+
+    networks:
+      - banking-network
+
+  tempo:
+    image: grafana/tempo:2.5.0
+    container_name: tempo
+    restart: always
+
+    command:
+      - "-config.file=/etc/tempo.yaml"
+
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo.yaml
+      - ./tempo-data:/tmp/tempo
+
+    ports:
+      - "3200:3200"
+
+    expose:
+      - "4317"
+      - "4318"
+
+
+    networks:
+      - banking-network
+
+  node-exporter:
+    image: prom/node-exporter
+    container_name: node-exporter
+    restart: always
+  
+    ports:
+      - "9100:9100"
+  
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+  
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.rootfs=/rootfs'
+      - '--path.sysfs=/host/sys'
+  
+    networks:
+      - banking-network
+  
+  loki:
+    image: grafana/loki:2.9.8
+    container_name: loki
+    restart: always
+
+    command: -config.file=/etc/loki/local-config.yaml
+
+    ports:
+      - "3100:3100"
+
+    volumes:
+      - loki-data:/loki
+
+    networks:
+      - banking-network
+
+  promtail:
+    image: grafana/promtail:2.9.8
+    container_name: promtail
+    restart: always
+
+    volumes:
+      - /var/log:/var/log
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./promtail/promtail-config.yaml:/etc/promtail/config.yml
+      - promtail-data:/tmp
+
+    command:
+      - -config.file=/etc/promtail/config.yml
+
+    networks:
+      - banking-network
+
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor
+    container_name: cadvisor
+    restart: always
+
+    privileged: true
+
+    ports:
+      - "8080:8080"
+
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:rw
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+
+    devices:
+      - /dev/kmsg
+
+    networks:
+      - banking-network
+
+volumes:
+
+  mysql-data:
+  prometheus-data:
+  grafana-data:
+  tempo-data:
+  loki-data:
+  promtail-data:
+networks:
+
+  banking-network:
+    driver: bridge

@@ -8,15 +8,28 @@ const {
   OTLPTraceExporter,
 } = require("@opentelemetry/exporter-trace-otlp-http");
 
+const {
+  MySQL2Instrumentation,
+} = require("@opentelemetry/instrumentation-mysql2");
+
 const traceExporter = new OTLPTraceExporter({
-  url: "http://tempo.monitoring:4318/v1/traces",
+  url: "http://otel-collector:4318/v1/traces",
 });
 
 const sdk = new NodeSDK({
+
   traceExporter,
-  instrumentations: [getNodeAutoInstrumentations()],
+
+  instrumentations: [
+
+    getNodeAutoInstrumentations(),
+
+    new MySQL2Instrumentation(),
+
+  ],
+
 });
 
 sdk.start();
 
-console.log("OpenTelemetry tracing initialized");
+console.log("Tracing initialized");

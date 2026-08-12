@@ -1,0 +1,53 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+
+  - job_name: docker-logs
+
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 5s
+
+    pipeline_stages:
+
+      - docker: {}
+
+      - json:
+         expressions:
+           trace_id: trace_id
+           span_id: span_id
+           route: route
+           method: method
+           status_code: status_code
+           duration_ms: duration_ms
+           endpoint_group: endpoint_group
+           service_name: service
+      
+      - labels:
+          trace_id:
+          span_id:
+          route:
+          method:
+          status_code:
+          endpoint_group:
+          service_name:
+
+    relabel_configs:
+
+      - source_labels: ['__meta_docker_container_name']
+        regex: '/(.*)'
+        target_label: 'container'
+
+      - source_labels: ['__meta_docker_container_name']
+        target_label: 'job'
+
+      - target_label: 'host'
+        replacement: 'banking-demo'
